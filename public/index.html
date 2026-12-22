@@ -325,6 +325,9 @@
       max-height: 98vh;
       max-width: 98vw;
     }
+    #tvDashboardModal.tv-panel-open:fullscreen #tvSlideCanvas {
+      max-width: 100%;
+    }
   </style>
   <!-- PWA -->
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -1573,6 +1576,9 @@
             <div>
               <div class="text-[11px] font-semibold text-slate-600 mb-2">เลือกธีมสีสำเร็จรูป (เปลี่ยนและบันทึกทันที)</div>
               <div id="rsThemePresetGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+              <button type="button" onclick="openTvDisplaySettings()" class="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition cursor-pointer">
+                🎨 ตั้งค่าสี พื้นหลัง และไอคอนของจอทีวี
+              </button>
             </div>
 
             <!-- Quick Text Color Swatch Buttons -->
@@ -1923,6 +1929,10 @@
         <button type="button" onclick="toggleTvFullscreen()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-200 cursor-pointer">
           เต็มจอ
         </button>
+
+        <button type="button" onclick="toggleTvDisplayPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 border border-blue-400 text-xs font-semibold text-white cursor-pointer">
+          🎨 สีและไอคอน
+        </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -1942,7 +1952,8 @@
     </div>
 
     <!-- 16:9 Canvas Stage -->
-    <div id="tvCanvasViewport" class="flex-1 flex items-center justify-center p-3 sm:p-5 overflow-hidden relative bg-[#040a18]">
+    <div class="flex-1 min-h-0 flex flex-col lg:flex-row">
+    <div id="tvCanvasViewport" class="flex-1 min-w-0 min-h-0 flex items-center justify-center p-3 sm:p-5 overflow-hidden relative bg-[#040a18]">
       <button type="button" onclick="shiftTvSlide(-1)" title="หน้าก่อนหน้า (←)" class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-slate-900/75 hover:bg-blue-600 text-white border border-white/20 flex items-center justify-center transition z-10 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -1956,6 +1967,63 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
         </svg>
       </button>
+    </div>
+
+    <aside id="tvDisplayPanel" class="tv-panel hidden w-full lg:w-80 max-h-[45vh] lg:max-h-none shrink-0 overflow-y-auto bg-slate-900 text-slate-100 border-t lg:border-t-0 lg:border-l border-slate-700 p-4 space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">สีและไอคอนจอทีวี</h3>
+        <button type="button" onclick="toggleTvDisplayPanel(false)" aria-label="ปิดแผงตั้งค่า" class="px-2 py-1 text-slate-300 hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <section class="space-y-2.5">
+        <div class="text-xs font-semibold text-slate-300">ธีมจอทีวี</div>
+        <div id="tvThemeGrid" class="grid grid-cols-2 gap-2"></div>
+        <button type="button" onclick="useWebThemeForTv()" class="w-full px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold cursor-pointer">ใช้สีเดียวกับธีมหน้าเว็บ</button>
+        <div class="grid grid-cols-3 gap-2">
+          <label class="text-xs font-semibold text-slate-300 space-y-1">
+            <span>พื้นหลัง</span>
+            <input type="color" id="tvColorBg" oninput="setTvColor('bg', this.value)" class="block w-full h-9 rounded-lg border border-slate-600 bg-slate-800 p-1 cursor-pointer" />
+          </label>
+          <label class="text-xs font-semibold text-slate-300 space-y-1">
+            <span>ตัวหนังสือ</span>
+            <input type="color" id="tvColorText" oninput="setTvColor('text', this.value)" class="block w-full h-9 rounded-lg border border-slate-600 bg-slate-800 p-1 cursor-pointer" />
+          </label>
+          <label class="text-xs font-semibold text-slate-300 space-y-1">
+            <span>สีเน้น</span>
+            <input type="color" id="tvColorAccent" oninput="setTvColor('accent', this.value)" class="block w-full h-9 rounded-lg border border-slate-600 bg-slate-800 p-1 cursor-pointer" />
+          </label>
+        </div>
+        <p id="tvContrastWarning" class="hidden text-xs text-amber-300">สีตัวหนังสือใกล้เคียงกับพื้นหลัง อาจอ่านยากบนจอทีวี</p>
+      </section>
+
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-slate-300">เพิ่มป้ายไอคอน</div>
+          <select id="tvBadgeScope" aria-label="หน้าที่แสดงป้าย" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs">
+            <option value="all">แสดงทุกหน้า</option>
+            <option value="current">เฉพาะหน้านี้</option>
+          </select>
+        </div>
+        <div id="tvBadgePresetGrid" class="flex flex-wrap gap-1.5"></div>
+        <form onsubmit="addCustomTvBadge(event)" class="flex items-center gap-1.5">
+          <select id="tvCustomBadgeIcon" aria-label="ไอคอน" class="w-16 px-1 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-sm"><option value="📢">📢</option><option value="🚨">🚨</option><option value="🔥">🔥</option><option value="⭐">⭐</option><option value="⚠️">⚠️</option><option value="⏰">⏰</option><option value="📅">📅</option><option value="📌">📌</option><option value="🔧">🔧</option><option value="✅">✅</option><option value="🆕">🆕</option><option value="ℹ️">ℹ️</option><option value="📈">📈</option><option value="💰">💰</option><option value="🏆">🏆</option><option value="👥">👥</option><option value="📞">📞</option><option value="">ไม่มีไอคอน</option></select>
+          <input type="text" id="tvCustomBadgeLabel" maxlength="40" placeholder="ข้อความป้ายเอง" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs" />
+          <input type="color" id="tvCustomBadgeColor" value="#2563eb" aria-label="สีป้าย" class="w-8 h-8 rounded border border-slate-600 bg-slate-800 p-0.5 cursor-pointer" />
+          <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold cursor-pointer">เพิ่ม</button>
+        </form>
+        <ul id="tvBadgeList" class="space-y-1.5"></ul>
+      </section>
+
+      <label class="block space-y-1.5">
+        <span class="text-xs font-semibold text-slate-300">ข้อความประกาศ (ต่อท้ายป้าย แสดงทุกหน้า)</span>
+        <input type="text" id="tvNoticeInput" maxlength="160" oninput="setTvNotice(this.value)" placeholder="เช่น ส่งเอกสาร TOR ภายในวันที่ 15" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-600 text-xs" />
+      </label>
+
+      <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-700">
+        <span class="text-xs text-slate-400">บันทึกอัตโนมัติในเครื่องนี้</span>
+        <button type="button" onclick="resetTvDisplay()" class="px-3 py-1.5 rounded-lg border border-rose-400/60 text-rose-300 hover:bg-rose-500/15 text-xs font-semibold cursor-pointer">คืนค่าเริ่มต้น</button>
+      </div>
+    </aside>
     </div>
 
     <!-- Compact bottom indicator -->
@@ -6879,7 +6947,248 @@
       return out + ellipsis;
     }
 
+    // ---------- สีและป้ายไอคอนของจอทีวี (แยกจากธีมหน้าเว็บ) ----------
+    const STORAGE_TV_DISPLAY_KEY = 'budget_control_2570_tv_display_v1';
+    const DEFAULT_TV_DISPLAY = { bg: '#0b1938', text: '#ffffff', accent: '#60a5fa', notice: '', badges: [] };
+    const TV_THEME_PRESETS = [
+      { name: 'กรมท่า', bg: '#0b1938', text: '#ffffff', accent: '#60a5fa' },
+      { name: 'ดำสนิท', bg: '#09090b', text: '#ffffff', accent: '#38bdf8' },
+      { name: 'มรกต', bg: '#053b2d', text: '#ffffff', accent: '#67e8f9' },
+      { name: 'ทับทิม', bg: '#4a0d14', text: '#ffffff', accent: '#93c5fd' },
+      { name: 'ม่วง', bg: '#2e1065', text: '#ffffff', accent: '#c4b5fd' },
+      { name: 'น้ำตาลทอง', bg: '#2b1704', text: '#fef3c7', accent: '#7dd3fc' },
+      { name: 'สว่าง', bg: '#f1f5f9', text: '#0f172a', accent: '#2563eb' },
+      { name: 'ครีม', bg: '#fef9e7', text: '#292524', accent: '#0369a1' }
+    ];
+    const TV_BADGE_PRESETS = [
+      { icon: '🚨', label: 'ด่วน', color: '#dc2626' },
+      { icon: '🔥', label: 'ด่วนที่สุด', color: '#b91c1c' },
+      { icon: '📢', label: 'ประกาศ', color: '#2563eb' },
+      { icon: '⭐', label: 'สำคัญ', color: '#b45309' },
+      { icon: '⚠️', label: 'แจ้งเตือน', color: '#c2410c' },
+      { icon: '⏰', label: 'ใกล้ครบกำหนด', color: '#be185d' },
+      { icon: '📅', label: 'ประชุม', color: '#7c3aed' },
+      { icon: '📌', label: 'ติดตาม', color: '#0f766e' },
+      { icon: '🔧', label: 'กำลังดำเนินการ', color: '#475569' },
+      { icon: '✅', label: 'เสร็จสิ้น', color: '#15803d' },
+      { icon: '🆕', label: 'ใหม่', color: '#0369a1' },
+      { icon: 'ℹ️', label: 'ข้อมูล', color: '#1d4ed8' }
+    ];
+    const TV_MAX_BADGES = 8;
+    let tvDisplay = { ...DEFAULT_TV_DISPLAY, badges: [] };
+
+    function loadTvDisplay() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_TV_DISPLAY_KEY) || 'null');
+        if (!parsed || typeof parsed !== 'object') return;
+        tvDisplay = {
+          bg: normalizeHexColor(parsed.bg, DEFAULT_TV_DISPLAY.bg),
+          text: normalizeHexColor(parsed.text, DEFAULT_TV_DISPLAY.text),
+          accent: normalizeHexColor(parsed.accent, DEFAULT_TV_DISPLAY.accent),
+          notice: typeof parsed.notice === 'string' ? parsed.notice : '',
+          badges: (Array.isArray(parsed.badges) ? parsed.badges : []).slice(0, TV_MAX_BADGES).map(b => ({
+            icon: String(b.icon || ''),
+            label: String(b.label || ''),
+            color: normalizeHexColor(b.color, '#2563eb'),
+            slide: [1, 2, 3].includes(b.slide) ? b.slide : 0
+          }))
+        };
+      } catch (e) {
+        console.warn('Load TV display error:', e);
+      }
+    }
+
+    function commitTvDisplay() {
+      try {
+        localStorage.setItem(STORAGE_TV_DISPLAY_KEY, JSON.stringify(tvDisplay));
+      } catch (e) {
+        console.warn('Could not persist TV display:', e);
+        showToast('บันทึกค่าจอทีวีลงเบราว์เซอร์ไม่สำเร็จ', 'error');
+      }
+      renderTvDisplayPanel();
+      renderTvSlide(tvCurrentSlide);
+    }
+
+    function hexToRgbArray(hex) {
+      return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    }
+
+    function mixHex(from, to, ratio) {
+      const a = hexToRgbArray(from), b = hexToRgbArray(to);
+      return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * ratio).toString(16).padStart(2, '0')).join('');
+    }
+
+    function hexLuminance(hex) {
+      const [r, g, b] = hexToRgbArray(hex).map(v => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    function hexContrast(a, b) {
+      const [hi, lo] = [hexLuminance(a), hexLuminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    function getTvPalette() {
+      const { bg, text, accent } = tvDisplay;
+      const dark = hexLuminance(bg) < 0.3;
+      const on = (color) => dark ? color : mixHex(color, '#000000', 0.4);
+      return {
+        accent, on,
+        bgStops: bg === DEFAULT_TV_DISPLAY.bg
+          ? ['#040a18', '#0b1938', '#0f2352']
+          : [adjustHexBrightness(bg, dark ? -10 : 6), bg, adjustHexBrightness(bg, dark ? 18 : -10)],
+        card: dark ? hexToRgba(mixHex(bg, '#ffffff', 0.1), 0.72) : 'rgba(255, 255, 255, 0.86)',
+        strong: text,
+        title: mixHex(text, bg, 0.1),
+        body: mixHex(text, bg, 0.18),
+        muted: mixHex(text, bg, dark ? 0.36 : 0.3),
+        rest: mixHex(text, bg, 0.65),
+        danger: dark ? '#fca5a5' : '#b91c1c',
+        dangerBody: dark ? '#fee2e2' : '#7f1d1d',
+        ok: dark ? '#6ee7b7' : '#047857',
+        line: (alpha) => hexToRgba(text, alpha),
+        status: (info) => dark ? info.textLight : on(info.color)
+      };
+    }
+
+    // แถบป้ายไอคอนใต้หัวสไลด์ เมื่อมีป้ายจะย่อเนื้อหาด้านล่างลง 5% เพื่อไม่ให้ทับกัน
+    function drawTvNoticeStrip(ctx, slideNum, T) {
+      const badges = tvDisplay.badges.filter(b => !b.slide || b.slide === slideNum);
+      const notice = tvDisplay.notice.trim();
+      if (!badges.length && !notice) return;
+
+      const top = 128, h = 46, right = 1548;
+      let x = 52;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      badges.forEach(b => {
+        ctx.font = "700 21px 'Sarabun', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+        const label = truncateCanvasText(ctx, [b.icon, b.label].filter(Boolean).join(' '), 330);
+        const w = ctx.measureText(label).width + 36;
+        if (x + w > right) return;
+        drawCanvasRoundedRect(ctx, x, top, w, h, 23);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.fillStyle = hexContrast(b.color, '#ffffff') >= 3 ? '#ffffff' : '#0f172a';
+        ctx.fillText(label, x + 18, top + h / 2 + 1);
+        x += w + 10;
+      });
+      if (notice && right - x > 120) {
+        ctx.font = "600 22px 'Sarabun', sans-serif";
+        ctx.fillStyle = T.strong;
+        ctx.fillText(truncateCanvasText(ctx, notice, right - x - 8), x + 8, top + h / 2 + 1);
+      }
+
+      const scale = 0.95;
+      ctx.translate(800 * (1 - scale), 186 - 144 * scale);
+      ctx.scale(scale, scale);
+    }
+
+    function toggleTvDisplayPanel(show) {
+      const panel = document.getElementById('tvDisplayPanel');
+      const open = typeof show === 'boolean' ? show : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !open);
+      document.getElementById('tvDashboardModal').classList.toggle('tv-panel-open', open);
+      if (open) {
+        document.getElementById('tvNoticeInput').value = tvDisplay.notice;
+        renderTvDisplayPanel();
+      }
+    }
+
+    function openTvDisplaySettings() {
+      openTvDashboardModal(tvCurrentSlide);
+      toggleTvDisplayPanel(true);
+    }
+
+    function renderTvDisplayPanel() {
+      document.getElementById('tvThemeGrid').innerHTML = TV_THEME_PRESETS.map((p, i) => {
+        const active = ['bg', 'text', 'accent'].every(k => p[k] === tvDisplay[k]);
+        return '<button type="button" onclick="selectTvTheme(' + i + ')" aria-pressed="' + active + '" class="rounded-lg border px-2 py-2 text-xs font-semibold text-left cursor-pointer ' +
+          (active ? 'ring-2 ring-blue-400 border-blue-400' : 'border-slate-600 hover:border-slate-400') + '" style="background:' + p.bg + ';color:' + p.text + '">' +
+          '<span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:' + p.accent + '"></span>' + p.name + '</button>';
+      }).join('');
+      [['tvColorBg', 'bg'], ['tvColorText', 'text'], ['tvColorAccent', 'accent']].forEach(([id, key]) => {
+        document.getElementById(id).value = tvDisplay[key];
+      });
+      document.getElementById('tvContrastWarning').classList.toggle('hidden', hexContrast(tvDisplay.bg, tvDisplay.text) >= 4.5);
+
+      document.getElementById('tvBadgePresetGrid').innerHTML = TV_BADGE_PRESETS.map((b, i) =>
+        '<button type="button" onclick="addTvBadge(TV_BADGE_PRESETS[' + i + '])" class="rounded-full px-2.5 py-1 text-xs font-semibold text-white cursor-pointer hover:brightness-125" style="background:' + b.color + '">' + b.icon + ' ' + b.label + '</button>'
+      ).join('');
+      document.getElementById('tvBadgeList').innerHTML = tvDisplay.badges.length
+        ? tvDisplay.badges.map((b, i) =>
+          '<li class="flex items-center gap-2 rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs">' +
+          '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:' + b.color + '"></span>' +
+          '<span class="flex-1 truncate">' + escapeHtml(b.icon + ' ' + b.label) + '</span>' +
+          '<span class="text-slate-400 shrink-0">' + (b.slide ? 'หน้า ' + b.slide : 'ทุกหน้า') + '</span>' +
+          '<button type="button" onclick="removeTvBadge(' + i + ')" aria-label="ลบป้าย" class="shrink-0 px-1.5 text-rose-300 hover:text-rose-100 cursor-pointer">✕</button></li>').join('')
+        : '<li class="text-xs text-slate-400">ยังไม่มีป้าย กดปุ่มด้านบนเพื่อเพิ่ม</li>';
+    }
+
+    function selectTvTheme(index) {
+      const { bg, text, accent } = TV_THEME_PRESETS[index];
+      Object.assign(tvDisplay, { bg, text, accent });
+      commitTvDisplay();
+    }
+
+    function useWebThemeForTv() {
+      Object.assign(tvDisplay, {
+        bg: normalizeHexColor(reportSettings.themePrimaryDark, DEFAULT_TV_DISPLAY.bg),
+        text: normalizeHexColor(reportSettings.themeHeaderText, DEFAULT_TV_DISPLAY.text),
+        accent: mixHex(normalizeHexColor(reportSettings.themeAccent, DEFAULT_TV_DISPLAY.accent), '#ffffff', 0.45)
+      });
+      commitTvDisplay();
+    }
+
+    function setTvColor(key, value) {
+      tvDisplay[key] = normalizeHexColor(value, DEFAULT_TV_DISPLAY[key]);
+      commitTvDisplay();
+    }
+
+    function setTvNotice(value) {
+      tvDisplay.notice = value;
+      commitTvDisplay();
+    }
+
+    function addTvBadge({ icon, label, color }) {
+      if (tvDisplay.badges.length >= TV_MAX_BADGES) {
+        showToast('เพิ่มป้ายได้สูงสุด ' + TV_MAX_BADGES + ' ป้าย', 'info');
+        return;
+      }
+      const slide = document.getElementById('tvBadgeScope').value === 'current' ? tvCurrentSlide : 0;
+      tvDisplay.badges.push({ icon, label, color, slide });
+      commitTvDisplay();
+    }
+
+    function addCustomTvBadge(event) {
+      event.preventDefault();
+      const input = document.getElementById('tvCustomBadgeLabel');
+      const label = input.value.trim();
+      if (!label) return;
+      addTvBadge({
+        icon: document.getElementById('tvCustomBadgeIcon').value,
+        label,
+        color: document.getElementById('tvCustomBadgeColor').value
+      });
+      input.value = '';
+    }
+
+    function removeTvBadge(index) {
+      tvDisplay.badges.splice(index, 1);
+      commitTvDisplay();
+    }
+
+    function resetTvDisplay() {
+      tvDisplay = { ...DEFAULT_TV_DISPLAY, badges: [] };
+      document.getElementById('tvNoticeInput').value = '';
+      commitTvDisplay();
+    }
+
     function drawTvFrameAndHeader(ctx, slideNum, titleText, m) {
+      const T = getTvPalette();
       const W = 1600;
       const H = 900;
       const dateThai = new Date().toLocaleDateString('th-TH', {
@@ -6890,27 +7199,27 @@
 
       // พื้นหลังสีน้ำเงินเข้มไล่เฉดสไตล์ Executive Dashboard
       const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-      bgGrad.addColorStop(0, '#040a18');
-      bgGrad.addColorStop(0.55, '#0b1938');
-      bgGrad.addColorStop(1, '#0f2352');
+      bgGrad.addColorStop(0, T.bgStops[0]);
+      bgGrad.addColorStop(0.55, T.bgStops[1]);
+      bgGrad.addColorStop(1, T.bgStops[2]);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
       // แสงฟุ้งตกแต่งมุมซ้ายบนและขวาล่าง (ปรับสีตามธีมที่ตั้งค่าไว้)
       const glow1 = ctx.createRadialGradient(220, 120, 20, 220, 120, 480);
-      glow1.addColorStop(0, hexToRgba(reportSettings.themeAccent || '#3b82f6', 0.22));
-      glow1.addColorStop(1, 'rgba(59, 130, 246, 0)');
+      glow1.addColorStop(0, hexToRgba(T.accent, 0.18));
+      glow1.addColorStop(1, hexToRgba(T.accent, 0));
       ctx.fillStyle = glow1;
       ctx.fillRect(0, 0, W, H);
 
       const glow2 = ctx.createRadialGradient(1420, 780, 20, 1420, 780, 520);
-      glow2.addColorStop(0, hexToRgba(reportSettings.themePrimaryLight || '#10b981', 0.16));
-      glow2.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      glow2.addColorStop(0, hexToRgba(T.accent, 0.12));
+      glow2.addColorStop(1, hexToRgba(T.accent, 0));
       ctx.fillStyle = glow2;
       ctx.fillRect(0, 0, W, H);
 
       // เส้นคั่นใต้ส่วนหัว
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.strokeStyle = T.line(0.22);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(52, 118);
@@ -6987,12 +7296,12 @@
       // ชื่อหน่วยงาน + ชื่อสไลด์
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = T.body;
       ctx.font = "600 19px 'Sarabun', sans-serif";
       const orgLine = reportSettings.institutionName + (reportSettings.affiliation ? '  •  ' + reportSettings.affiliation : '');
       ctx.fillText(orgLine, 138, 32, 820);
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = T.strong;
       ctx.font = "700 34px 'Prompt', 'Sarabun', sans-serif";
       ctx.fillText(titleText, 138, 58, 920);
 
@@ -7009,19 +7318,19 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.fillStyle = m.statusInfo.textLight;
+      ctx.fillStyle = T.status(m.statusInfo);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(pillText, pillX + pillW / 2, 53);
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = T.muted;
       ctx.font = "400 17px 'Sarabun', sans-serif";
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText('ปีงบประมาณ 2570  •  ณ สิ้นไตรมาสที่ ' + execQuarter, W - 52, 80);
 
       // เส้นท้ายกระดาษและข้อความ Footer
-      ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+      ctx.strokeStyle = T.line(0.22);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(52, 844);
@@ -7031,20 +7340,23 @@
       const srcLabel = document.getElementById('lastSavedLabel')?.textContent || 'ข้อมูลระบบ';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = T.muted;
       ctx.font = "400 16px 'Sarabun', sans-serif";
       const tvCopyright = getActiveCopyrightText('tv');
       const footerLeftTv = 'แหล่งข้อมูล: ' + srcLabel + '  •  งบลงทุน ' + budgetItems.length + ' รายการ' + (tvCopyright ? '  |  ' + tvCopyright : '');
       ctx.fillText(footerLeftTv, 52, 870, 1080);
       ctx.textAlign = 'right';
       ctx.fillText('ข้อมูล ณ ' + dateThai + '  •  หน้า ' + slideNum + '/3', W - 52, 870);
+
+      drawTvNoticeStrip(ctx, slideNum, T);
     }
 
     function drawTvGlassCard(ctx, x, y, w, h, topAccentColor = null) {
+      const T = getTvPalette();
       drawCanvasRoundedRect(ctx, x, y, w, h, 20);
-      ctx.fillStyle = 'rgba(30, 41, 69, 0.72)';
+      ctx.fillStyle = T.card;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.strokeStyle = T.line(0.22);
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
@@ -7063,13 +7375,15 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const m = computeExecutiveMetrics();
+      const T = getTvPalette();
+      ctx.save();
 
       if (slideNum === 1) {
         drawTvFrameAndHeader(ctx, 1, 'รายงานผลการเบิกจ่ายงบประมาณ', m);
 
         // --- LEFT BIG GAUGE CARD ---
         drawTvGlassCard(ctx, 52, 144, 560, 468);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 22px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7080,7 +7394,7 @@
         ctx.beginPath();
         ctx.arc(gcx, gcy, gr, Math.PI, Math.PI * 2, false);
         ctx.lineWidth = 38;
-        ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.strokeStyle = T.line(0.3);
         ctx.lineCap = 'butt';
         ctx.stroke();
 
@@ -7100,17 +7414,17 @@
         ctx.moveTo(gcx + Math.cos(tAngle) * (gr - 28), gcy + Math.sin(tAngle) * (gr - 28));
         ctx.lineTo(gcx + Math.cos(tAngle) * (gr + 28), gcy + Math.sin(tAngle) * (gr + 28));
         ctx.lineWidth = 5;
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = T.strong;
         ctx.stroke();
 
         // Center percentage text
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = m.statusInfo.color;
+        ctx.fillStyle = T.on(m.statusInfo.color);
         ctx.font = "700 66px 'Prompt', 'Sarabun', sans-serif";
         ctx.fillText(m.disbPct.toFixed(1) + '%', gcx, gcy - 8);
 
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = T.body;
         ctx.font = "500 22px 'Sarabun', sans-serif";
         ctx.fillText('เป้าหมาย ' + m.targetPct + '%', gcx, gcy + 44);
 
@@ -7126,12 +7440,12 @@
         ctx.strokeStyle = m.statusInfo.borderTint;
         ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = m.statusInfo.textLight;
+        ctx.fillStyle = T.status(m.statusInfo);
         ctx.fillText(sPillText, gcx, 526);
 
         // --- RIGHT 2x2 KPI CARDS ---
         const cards = [
-          { x: 638, y: 144, accent: '#3b82f6', title: 'งบประมาณที่ได้รับจัดสรร', val: (m.totalEst / 1e6).toFixed(2), sub: budgetItems.length + ' รายการ', barPct: -1 },
+          { x: 638, y: 144, accent: T.accent, title: 'งบประมาณที่ได้รับจัดสรร', val: (m.totalEst / 1e6).toFixed(2), sub: budgetItems.length + ' รายการ', barPct: -1 },
           { x: 1106, y: 144, accent: m.statusInfo.color, title: 'เบิกจ่ายแล้ว', val: (m.totalDisb / 1e6).toFixed(2), sub: 'ร้อยละ ' + m.disbPct.toFixed(1) + ' ของงบจัดสรร', barPct: m.disbPct, barColor: m.statusInfo.color, tick: m.targetPct },
           { x: 638, y: 390, accent: '#f59e0b', title: m.commLabel, val: (m.commValue / 1e6).toFixed(2), sub: 'ร้อยละ ' + m.commPct.toFixed(1) + ' ของงบจัดสรร', barPct: m.commPct, barColor: '#f59e0b' },
           { x: 1106, y: 390, accent: '#a78bfa', title: 'งบประมาณคงเหลือ', val: (m.tvRemaining / 1e6).toFixed(2), sub: 'ร้อยละ ' + m.tvRemainingPct.toFixed(1) + ' ของงบจัดสรร', barPct: m.tvRemainingPct, barColor: '#a78bfa' }
@@ -7141,26 +7455,26 @@
           drawTvGlassCard(ctx, c.x, c.y, 442, 222, c.accent);
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = T.body;
           ctx.font = "600 20px 'Sarabun', sans-serif";
           ctx.fillText(c.title, c.x + 28, c.y + 26, 386);
 
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = T.strong;
           ctx.font = "700 54px 'Prompt', 'Sarabun', sans-serif";
           const valW = ctx.measureText(c.val).width;
           ctx.fillText(c.val, c.x + 28, c.y + 68);
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = T.muted;
           ctx.font = "500 22px 'Sarabun', sans-serif";
           ctx.fillText('ล้านบาท', c.x + 28 + valW + 10, c.y + 98);
 
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = T.muted;
           ctx.font = "400 18px 'Sarabun', sans-serif";
           ctx.fillText(c.sub, c.x + 28, c.y + 144, 386);
 
           if (c.barPct >= 0) {
             const bx = c.x + 28, by = c.y + 182, bw = 386, bh = 12;
             drawCanvasRoundedRect(ctx, bx, by, bw, bh, 6);
-            ctx.fillStyle = 'rgba(148,163,184,0.22)';
+            ctx.fillStyle = T.line(0.22);
             ctx.fill();
             const fw = Math.min(bw, Math.max(0, (c.barPct / 100) * bw));
             if (fw > 4) {
@@ -7182,14 +7496,14 @@
 
         // --- BOTTOM EXECUTIVE SUMMARY CARD ---
         drawTvGlassCard(ctx, 52, 636, 1496, 182);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 22px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText('สรุปสำหรับผู้บริหาร', 82, 660);
 
         const summaryBody = tvCustomSummaryText || m.defaultShortBrief;
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = T.body;
         ctx.font = "400 20px 'Sarabun', sans-serif";
         const sLines = wrapCanvasText(ctx, summaryBody, 1430);
         sLines.slice(0, 3).forEach((ln, idx) => {
@@ -7200,7 +7514,7 @@
 
         // --- LEFT BAR CHART CARD ---
         drawTvGlassCard(ctx, 52, 144, 930, 674);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 22px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7212,13 +7526,13 @@
         ctx.textAlign = 'center';
         for (let pct = 0; pct <= 100; pct += 20) {
           const gx = chartX + (pct / 100) * chartW;
-          ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+          ctx.strokeStyle = T.line(0.16);
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(gx, chartY);
           ctx.lineTo(gx, chartY + chartH);
           ctx.stroke();
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = T.muted;
           ctx.fillText(pct + '%', gx, chartY + chartH + 12);
         }
 
@@ -7229,7 +7543,7 @@
         rows.forEach((g, idx) => {
           const ry = chartY + idx * stepH + (stepH - barH) / 2;
           const st = getExecTargetStatus(g.pct, m.targetPct);
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = T.title;
           ctx.font = "500 17px 'Sarabun', sans-serif";
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
@@ -7241,7 +7555,7 @@
             ctx.fillStyle = st.color;
             ctx.fill();
           }
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = T.strong;
           ctx.font = "700 17px 'Sarabun', sans-serif";
           ctx.textAlign = 'left';
           ctx.fillText(g.pct.toFixed(1) + '%', chartX + bw + 10, ry + barH / 2);
@@ -7258,7 +7572,7 @@
         ctx.lineTo(tx, chartY + chartH);
         ctx.stroke();
         ctx.restore();
-        ctx.fillStyle = '#fca5a5';
+        ctx.fillStyle = T.danger;
         ctx.font = "700 16px 'Sarabun', sans-serif";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
@@ -7280,14 +7594,14 @@
           ctx.arc(lx + 7, 782, 7, 0, Math.PI * 2);
           ctx.fillStyle = lg.color;
           ctx.fill();
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = T.body;
           ctx.fillText(lg.text, lx + 22, 782);
           lx += ctx.measureText(lg.text).width + 58;
         });
 
         // --- RIGHT TOP: QUARTERLY LINE/AREA CHART ---
         drawTvGlassCard(ctx, 1008, 144, 540, 320);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 21px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7300,13 +7614,13 @@
         ctx.textBaseline = 'middle';
         for (let p = 0; p <= 100; p += 25) {
           const gy = qy + qh - (p / 100) * qh;
-          ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+          ctx.strokeStyle = T.line(0.16);
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(qx, gy);
           ctx.lineTo(qx + qw, gy);
           ctx.stroke();
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = T.muted;
           ctx.fillText(p + '%', qx - 10, gy);
         }
 
@@ -7319,7 +7633,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         qPoints.forEach(pt => {
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = T.body;
           ctx.fillText(pt.label, pt.x, qy + qh + 10);
         });
 
@@ -7355,21 +7669,21 @@
             actualPts.forEach(pt => ctx.lineTo(pt.x, pt.y));
             ctx.lineTo(actualPts[actualPts.length - 1].x, qy + qh);
             ctx.closePath();
-            ctx.fillStyle = 'rgba(59,130,246,0.22)';
+            ctx.fillStyle = hexToRgba(T.accent, 0.22);
             ctx.fill();
 
             ctx.beginPath();
             actualPts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
-            ctx.strokeStyle = '#60a5fa';
+            ctx.strokeStyle = T.accent;
             ctx.lineWidth = 3.5;
             ctx.stroke();
           }
           actualPts.forEach(pt => {
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
-            ctx.fillStyle = '#60a5fa';
+            ctx.fillStyle = T.accent;
             ctx.fill();
-            ctx.strokeStyle = '#ffffff';
+            ctx.strokeStyle = T.strong;
             ctx.lineWidth = 2;
             ctx.stroke();
           });
@@ -7379,9 +7693,9 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.font = "600 15px 'Sarabun', sans-serif";
-        ctx.fillStyle = '#60a5fa';
+        ctx.fillStyle = T.accent;
         ctx.fillRect(1148, 434, 18, 12);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.fillText('ผลเบิกจ่ายสะสม', 1174, 440);
         ctx.strokeStyle = '#ef4444';
         ctx.lineWidth = 3;
@@ -7389,12 +7703,12 @@
         ctx.moveTo(1312, 440);
         ctx.lineTo(1332, 440);
         ctx.stroke();
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.fillText('เป้าหมาย', 1340, 440);
 
         // --- RIGHT BOTTOM: SUMMARY TABLE ---
         drawTvGlassCard(ctx, 1008, 486, 540, 332);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 21px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7404,24 +7718,24 @@
           const ry = 562 + idx * 48;
           const st = getExecTargetStatus(g.pct, m.targetPct);
           if (idx > 0) {
-            ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+            ctx.strokeStyle = T.line(0.14);
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(1036, ry - 8);
             ctx.lineTo(1520, ry - 8);
             ctx.stroke();
           }
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = T.title;
           ctx.font = "500 17px 'Sarabun', sans-serif";
           ctx.textAlign = 'left';
           ctx.fillText(truncateCanvasText(ctx, g.name, 290), 1036, ry + 6);
 
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = T.strong;
           ctx.font = "700 18px 'Sarabun', sans-serif";
           ctx.textAlign = 'right';
           ctx.fillText((g.estimate / 1e6).toFixed(2), 1440, ry + 6);
 
-          ctx.fillStyle = st.color;
+          ctx.fillStyle = T.on(st.color);
           ctx.fillText(g.pct.toFixed(1) + '%', 1520, ry + 6);
         });
       } else {
@@ -7430,7 +7744,7 @@
 
         // --- LEFT: TOP 8 STACKED BAR ---
         drawTvGlassCard(ctx, 52, 144, 960, 674);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 21px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7446,13 +7760,13 @@
         for (let step = 0; step <= 4; step++) {
           const val = (scaleMax / 4) * step;
           const gx = sx + (val / scaleMax) * sw;
-          ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+          ctx.strokeStyle = T.line(0.16);
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(gx, sy);
           ctx.lineTo(gx, sy + sh);
           ctx.stroke();
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = T.muted;
           ctx.fillText(val.toFixed(val % 1 === 0 ? 0 : 1), gx, sy + sh + 12);
         }
 
@@ -7469,7 +7783,7 @@
           const rem = Math.max(0, est - disb - comm);
           const ry = sy + idx * tStep + (tStep - tBarH) / 2;
 
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = T.title;
           ctx.font = "500 16px 'Sarabun', sans-serif";
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
@@ -7477,9 +7791,9 @@
 
           let bx = sx;
           const segs = [
-            { val: disb / 1e6, color: '#60a5fa' },
+            { val: disb / 1e6, color: T.accent },
             { val: comm / 1e6, color: '#f59e0b' },
-            { val: rem / 1e6, color: '#475569' }
+            { val: rem / 1e6, color: T.rest }
           ];
           segs.forEach(sg => {
             const w = (sg.val / scaleMax) * sw;
@@ -7490,7 +7804,7 @@
             }
           });
 
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = T.strong;
           ctx.font = "700 16px 'Sarabun', sans-serif";
           ctx.textAlign = 'left';
           ctx.fillText((est / 1e6).toFixed(2), bx + 10, ry + tBarH / 2);
@@ -7498,9 +7812,9 @@
 
         // Legend
         const s3Legs = [
-          { color: '#60a5fa', text: 'เบิกจ่ายแล้ว' },
+          { color: T.accent, text: 'เบิกจ่ายแล้ว' },
           { color: '#f59e0b', text: 'ผูกพัน / ระหว่างดำเนินการ' },
-          { color: '#475569', text: 'คงเหลือ' }
+          { color: T.rest, text: 'คงเหลือ' }
         ];
         let s3x = sx;
         ctx.textAlign = 'left';
@@ -7509,14 +7823,14 @@
         s3Legs.forEach(lg => {
           ctx.fillStyle = lg.color;
           ctx.fillRect(s3x, 774, 16, 16);
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = T.body;
           ctx.fillText(lg.text, s3x + 24, 782);
           s3x += ctx.measureText(lg.text).width + 54;
         });
 
         // --- RIGHT TOP: URGENT ALERTS ---
         drawTvGlassCard(ctx, 1038, 144, 510, 320);
-        ctx.fillStyle = '#fca5a5';
+        ctx.fillStyle = T.danger;
         ctx.font = "700 21px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -7536,7 +7850,7 @@
           ctx.lineWidth = 1;
           ctx.stroke();
 
-          ctx.fillStyle = '#fee2e2';
+          ctx.fillStyle = T.dangerBody;
           lines.forEach((ln, li) => {
             ctx.fillText(ln, 1082, ay + 12 + li * 22);
           });
@@ -7545,43 +7859,44 @@
 
         // --- RIGHT BOTTOM: UNDISBURSED TOP ITEMS ---
         drawTvGlassCard(ctx, 1038, 486, 510, 332);
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = T.title;
         ctx.font = "700 21px 'Prompt', 'Sarabun', sans-serif";
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText('ยังไม่เบิกจ่าย (ล้านบาท)', 1066, 512);
 
         if (m.zeroDisbTop.length === 0) {
-          ctx.fillStyle = '#6ee7b7';
+          ctx.fillStyle = T.ok;
           ctx.font = "500 18px 'Sarabun', sans-serif";
           ctx.fillText('ทุกรายการมีการเบิกจ่ายเรียบร้อยแล้ว', 1066, 570);
         } else {
           m.zeroDisbTop.slice(0, 5).forEach((item, idx) => {
             const ry = 556 + idx * 50;
             if (idx > 0) {
-              ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+              ctx.strokeStyle = T.line(0.14);
               ctx.lineWidth = 1;
               ctx.beginPath();
               ctx.moveTo(1066, ry - 4);
               ctx.lineTo(1520, ry - 4);
               ctx.stroke();
             }
-            ctx.fillStyle = '#e2e8f0';
+            ctx.fillStyle = T.title;
             ctx.font = "600 16px 'Sarabun', sans-serif";
             ctx.textAlign = 'left';
             ctx.fillText(truncateCanvasText(ctx, item.name, 345), 1066, ry + 4);
 
-            ctx.fillStyle = '#94a3b8';
+            ctx.fillStyle = T.muted;
             ctx.font = "400 13px 'Sarabun', sans-serif";
             ctx.fillText('หมวด ' + item.category + ' ลำดับ ' + item.order + ' • ' + (item.status || 'ยังไม่ดำเนินการ'), 1066, ry + 26);
 
-            ctx.fillStyle = '#fca5a5';
+            ctx.fillStyle = T.danger;
             ctx.font = "700 18px 'Sarabun', sans-serif";
             ctx.textAlign = 'right';
             ctx.fillText(((Number(item.estimate) || 0) / 1e6).toFixed(2), 1520, ry + 12);
           });
         }
       }
+      ctx.restore();
     }
 
     async function exportTvSlidePng(slideNum = tvCurrentSlide) {
@@ -7659,6 +7974,7 @@
       loadSavedLogo();
       loadSavedHeaderText();
       loadReportSettings();
+      loadTvDisplay();
       loadSavedDatasets();
       loadFromStorage();
       renderDashboard();
@@ -7677,7 +7993,8 @@
 
       // กดปุ่ม Escape เพื่อปิด Modal หรือลูกศรซ้าย-ขวาเปลี่ยนสไลด์จอทีวี 16:9
       document.addEventListener('keydown', (e) => {
-        const tvOpen = !document.getElementById('tvDashboardModal').classList.contains('hidden');
+        const tvOpen = !document.getElementById('tvDashboardModal').classList.contains('hidden')
+          && !e.target.closest?.('input, select, textarea');
         if (tvOpen && e.key === 'ArrowRight') {
           shiftTvSlide(1);
           return;
